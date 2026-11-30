@@ -257,8 +257,6 @@
 
     <Style TargetType="{x:Type InlineUIContainer}" x:Key="{x:Static mdxaml:MarkdownXaml.EmojiStyleKey}">
         <Setter Property="FontFamily" Value="Segoe UI Emoji" />
-        <Setter Property="FontSize" Value="20" />
-        <Setter Property="BaselineAlignment" Value="Center" />
     </Style>
 
 </ResourceDictionary>

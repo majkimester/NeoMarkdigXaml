@@ -48,11 +48,29 @@ namespace Neo.Markdig.Xaml
 
 		private void Update()
 		{
-			if (String.IsNullOrEmpty(Emoji))
+			if (String.IsNullOrEmpty(Emoji) || FontFamily == null || FontSize <= 0)
 			{
 				Source = null;
 				return;
 			}
+
+			// Try rendering vector version with color font
+			var cp = Char.ConvertToUtf32(Emoji, 0);              // 'fe0f' and other trailing parts are ignored
+			var font = ColorFont.Get(FontFamily);
+			var drawing = font?.Create(cp, Brushes.Black);       // see the foreground note below
+
+			if (drawing != null)
+			{
+				font.GetMetrics(cp, out var w, out var h, out var descent);
+				Stretch = Stretch.Uniform;
+				Source = drawing;
+				Width = w * FontSize;
+				Height = h * FontSize;
+				Margin = new Thickness(0, 0, 0, -descent * FontSize);   // same baseline trick as before
+				return;
+			}
+
+			// Falback version with monochrom bitmap renderer
 			Source = CreateEmojiImage(Emoji, FontFamily, FontSize, VisualTreeHelper.GetDpi(this).PixelsPerDip);
 			Width = Source.Width;
 			Height = Source.Height;

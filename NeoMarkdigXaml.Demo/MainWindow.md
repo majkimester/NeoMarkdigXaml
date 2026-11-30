@@ -171,3 +171,5 @@ Fire: :fire:
 Bug: :bug:  
 Bulb: :bulb:   
 Memo: :memo:
+
+Visit page [Emoji shortcodes](https://gist.github.com/rxaviers/7360908) for full list.
