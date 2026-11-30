@@ -101,6 +101,8 @@ namespace Neo.Markdig.Xaml
 		MathBlockFormula,
 		/// <summary>Resource Key for the MathInlineFormulaStyle.</summary>
 		MathInlineFormula,
+		/// <summary>Resource Key for the EmojiStyle.</summary>
+		Emoji,
 	} // enum MarkdownXamlStyle
 
 	public static partial class MarkdownXaml
@@ -274,6 +276,10 @@ namespace Neo.Markdig.Xaml
 		/// <summary>Resource Key for the MathInlineFormulaStyle.</summary>
 		[EditorBrowsable(EditorBrowsableState.Advanced)]
 		public static ResourceKey MathInlineFormulaStyleKey { get; } = new StyleResourceKey(nameof(MathInlineFormulaStyleKey));
+
+		/// <summary>Resource Key for the EmojiStyle.</summary>
+		[EditorBrowsable(EditorBrowsableState.Advanced)]
+		public static ResourceKey EmojiStyleKey { get; } = new StyleResourceKey(nameof(EmojiStyleKey));
 
 	} // classs MarkdownXaml
 }

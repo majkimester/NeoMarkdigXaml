@@ -25,7 +25,6 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Windows;
-using System.Windows.Data;
 using System.Windows.Documents;
 using System.Xaml;
 using Markdig.Helpers;
@@ -108,6 +107,7 @@ namespace Neo.Markdig.Xaml.Renderers
 			ObjectRenderers.Add(new MathInlineRenderer());
 			ObjectRenderers.Add(new TableRenderer());
 			ObjectRenderers.Add(new TaskListRenderer());
+			ObjectRenderers.Add(new EmojiRenderer());
 
 			// Default block renderers
 			ObjectRenderers.Add(new CodeBlockRenderer());
@@ -674,6 +674,9 @@ namespace Neo.Markdig.Xaml.Renderers
 					return MarkdownXaml.MathBlockFormulaStyleKey;
 				case MarkdownXamlStyle.MathInlineFormula:
 					return MarkdownXaml.MathInlineFormulaStyleKey;
+
+				case MarkdownXamlStyle.Emoji:
+					return MarkdownXaml.EmojiStyleKey;
 
 				default:
 					throw new ArgumentOutOfRangeException(nameof(style));

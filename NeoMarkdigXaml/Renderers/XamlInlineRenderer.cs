@@ -19,7 +19,6 @@
 //
 #endregion
 using System;
-using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows;
@@ -27,7 +26,6 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Input;
-using System.Windows.Media;
 using System.Xaml;
 using Markdig.Renderers.Html;
 using Markdig.Syntax.Inlines;
