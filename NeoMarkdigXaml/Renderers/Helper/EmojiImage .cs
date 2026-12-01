@@ -4,7 +4,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 
 namespace Neo.Markdig.Xaml
 {
@@ -59,6 +58,11 @@ namespace Neo.Markdig.Xaml
 			var font = ColorFont.Get(FontFamily);
 			double overhang = 0.0;
 			var drawing = font?.Create(cp, Brushes.Black, FontSize, out overhang);
+			if (drawing == null)
+			{
+				// Create BW vector fallback
+				drawing = CreateFallback(Emoji, FontFamily, Brushes.Black, FontSize, out overhang);
+			}
 
 			if (drawing != null)
 			{
@@ -67,41 +71,41 @@ namespace Neo.Markdig.Xaml
 				Width = drawing.Width;                       // = natural size of the drawing
 				Height = drawing.Height;
 				Margin = new Thickness(0, 0, 0, -overhang * FontSize);   // only the overhang, works in WPF
-				return;
 			}
-
-			// Falback version with monochrom bitmap renderer
-			Source = CreateEmojiImage(Emoji, FontFamily, FontSize, VisualTreeHelper.GetDpi(this).PixelsPerDip);
-			Width = Source.Width;
-			Height = Source.Height;
 		}
 
-		private BitmapSource CreateEmojiImage(string emoji, FontFamily fontFamily, double size, double pixelsPerDip)
+		public static DrawingImage CreateFallback(string emoji, FontFamily family, Brush foreground, double em, out double overhang)
 		{
 			var text = new FormattedText(
 				emoji,
 				CultureInfo.InvariantCulture,
 				FlowDirection.LeftToRight,
-				new Typeface(fontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
-				size,
-				Brushes.Black,
-				pixelsPerDip);
+				new Typeface(family, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
+				em,
+				foreground,
+				1.0);
 
-			var dpi = 96.0 * pixelsPerDip;
-			var width = Math.Max(1, (int)Math.Ceiling(text.WidthIncludingTrailingWhitespace * pixelsPerDip));
-			var height = Math.Max(1, (int)Math.Ceiling(text.Height * pixelsPerDip));
+			var geometry = text.BuildGeometry(new Point(0, 0));
 
-			var visual = new DrawingVisual();
-			using (var dc = visual.RenderOpen())
-			{
-				dc.DrawText(text, new Point(0, 0));
-			}
+			var width = text.WidthIncludingTrailingWhitespace;
+			var baseline = text.Baseline;
+			var ink = geometry.IsEmpty() ? Rect.Empty : geometry.Bounds;
+			var bottom = ink.IsEmpty ? baseline : Math.Max(baseline, ink.Bottom);
 
-			var bmp = new RenderTargetBitmap(width, height, dpi, dpi, PixelFormats.Pbgra32);
-			bmp.Render(visual);
-			bmp.Freeze();
+			overhang = (bottom - baseline) / em;
 
-			return bmp;
+			var bounds = new Rect(0, 0, width, bottom);
+
+			var group = new DrawingGroup();
+			group.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(bounds)));
+			if (!geometry.IsEmpty())
+				group.Children.Add(new GeometryDrawing(foreground, null, geometry));
+			group.ClipGeometry = new RectangleGeometry(bounds);
+			group.Freeze();
+
+			var image = new DrawingImage(group);
+			image.Freeze();
+			return image;
 		}
 	}
 }
