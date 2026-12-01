@@ -57,16 +57,16 @@ namespace Neo.Markdig.Xaml
 			// Try rendering vector version with color font
 			var cp = Char.ConvertToUtf32(Emoji, 0);              // 'fe0f' and other trailing parts are ignored
 			var font = ColorFont.Get(FontFamily);
-			var drawing = font?.Create(cp, Brushes.Black);       // see the foreground note below
+			double overhang = 0.0;
+			var drawing = font?.Create(cp, Brushes.Black, FontSize, out overhang);
 
 			if (drawing != null)
 			{
-				font.GetMetrics(cp, out var w, out var h, out var descent);
 				Stretch = Stretch.Uniform;
 				Source = drawing;
-				Width = w * FontSize;
-				Height = h * FontSize;
-				Margin = new Thickness(0, 0, 0, -descent * FontSize);   // same baseline trick as before
+				Width = drawing.Width;                       // = natural size of the drawing
+				Height = drawing.Height;
+				Margin = new Thickness(0, 0, 0, -overhang * FontSize);   // only the overhang, works in WPF
 				return;
 			}
 

@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Windows;
@@ -8,7 +9,6 @@ namespace Neo.Markdig.Xaml
 {
 	public sealed class ColorFont
 	{
-		private const double Em = 100;   // build at a fixed size, let Image scale it
 		private readonly Dictionary<ushort, (int First, int Count)> bases = new Dictionary<ushort, (int, int)>();
 		private readonly List<(ushort Glyph, ushort Palette)> layers = new List<(ushort, ushort)>();
 		private Color[] palette = new Color[0];
@@ -94,53 +94,89 @@ namespace Neo.Markdig.Xaml
 		}
 
 		// --- drawing ---
-		private Geometry Outline(ushort glyph)
+
+		private Geometry Outline(ushort glyph, double em)
 		{
-			var run = new GlyphRun(Glyphs, 0, false, Em, 1.0f,
-				new[] { glyph }, new Point(0, Glyphs.Baseline * Em),
-				new[] { Glyphs.AdvanceWidths[glyph] * Em },
+			var run = new GlyphRun(Glyphs, 0, false, em, 1.0f,
+				new[] { glyph }, new Point(0, Glyphs.Baseline * em),
+				new[] { Glyphs.AdvanceWidths[glyph] * em },
 				null, null, null, null, null, null);
 			return run.BuildGeometry();
 		}
 
-		/// <summary>Em-relative metrics: width, height and descent, to size the Image from FontSize.</summary>
-		public void GetMetrics(int codePoint, out double width, out double height, out double descent)
+		/// <summary>
+		/// Builds the drawing of one emoji at the given size (em, in DIPs).
+		/// The drawing ends at the lower edge of the ink, but never above the baseline.
+		/// </summary>
+		/// <param name="overhang">How far the ink extends below the baseline, in em units
+		/// (multiply by the font size to get DIPs).</param>
+		public DrawingImage Create(int codePoint, Brush foreground, double em, out double overhang)
 		{
-			Glyphs.CharacterToGlyphMap.TryGetValue(codePoint, out var gi);
-			width = Glyphs.AdvanceWidths[gi];
-			height = Glyphs.Height;
-			descent = Glyphs.Height - Glyphs.Baseline;
-		}
+			overhang = 0;
 
-		public DrawingImage Create(int codePoint, Brush foreground)
-		{
 			if (!Glyphs.CharacterToGlyphMap.TryGetValue(codePoint, out var gi))
 				return null;
 
-			var group = new DrawingGroup();
-			// transparent rectangle fixes the bounds, so every emoji has the same box
-			group.Children.Add(new GeometryDrawing(Brushes.Transparent, null,
-				new RectangleGeometry(new Rect(0, 0, Glyphs.AdvanceWidths[gi] * Em, Glyphs.Height * Em))));
+			// 1. collect the layers (or the single monochrome glyph)
+			var layerDrawings = new List<GeometryDrawing>();
 
 			if (bases.TryGetValue(gi, out var b))
 			{
 				for (var i = 0; i < b.Count; i++)
 				{
 					var (glyph, pal) = layers[b.First + i];
-					var brush = pal == 0xFFFF ? foreground : new SolidColorBrush(palette[pal]);   // 0xFFFF = text color
-					var geometry = Outline(glyph);
+
+					// 0xFFFF = use the text (foreground) color
+					Brush brush;
+					if (pal == 0xFFFF || pal >= palette.Length)
+						brush = foreground;
+					else
+					{
+						var solid = new SolidColorBrush(palette[pal]);
+						solid.Freeze();
+						brush = solid;
+					}
+
+					var geometry = Outline(glyph, em);
 					if (!geometry.IsEmpty())
-						group.Children.Add(new GeometryDrawing(brush, null, geometry));
+						layerDrawings.Add(new GeometryDrawing(brush, null, geometry));
 				}
 			}
 			else
 			{
-				var geometry = Outline(gi);                 // no color layers: monochrome
+				// no color layers: monochrome glyph
+				var geometry = Outline(gi, em);
 				if (!geometry.IsEmpty())
-					group.Children.Add(new GeometryDrawing(foreground, null, geometry));
+					layerDrawings.Add(new GeometryDrawing(foreground, null, geometry));
 			}
 
+			// 2. measure the real ink
+			var ink = Rect.Empty;
+			foreach (var d in layerDrawings)
+				ink.Union(d.Geometry.Bounds);
+
+			// 3. bounds: from the top of the line box (y = 0) down to the lower edge of the ink,
+			//    at least down to the baseline
+			var width = Glyphs.AdvanceWidths[gi] * em;
+			var baseline = Glyphs.Baseline * em;
+			var bottom = ink.IsEmpty ? baseline : Math.Max(baseline, ink.Bottom);
+
+			overhang = (bottom - baseline) / em;
+
+			var bounds = new Rect(0, 0, width, bottom);
+
+			// 4. assemble
+			var group = new DrawingGroup();
+
+			// transparent rectangle fixes the bounds, so every emoji has the same box
+			group.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(bounds)));
+
+			foreach (var d in layerDrawings)
+				group.Children.Add(d);
+
+			group.ClipGeometry = new RectangleGeometry(bounds);
 			group.Freeze();
+
 			var image = new DrawingImage(group);
 			image.Freeze();
 			return image;
